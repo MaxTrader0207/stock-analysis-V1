@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>個股分析終端 // STOCK ANALYSIS TERMINAL</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+
+:root{
+  --bg:#05070c; --panel:rgba(13,20,36,0.62); --panel-border:rgba(0,229,255,0.22);
+  --cyan:#00e5ff; --cyan-dim:#0a8fa3; --magenta:#ff2f92; --green:#5dffb0; --amber:#ffb347;
+  --text:#dff3ff; --muted:#6d829c;
+  --mono:'Share Tech Mono', monospace; --disp:'Orbitron', sans-serif; --body:'Noto Sans TC', sans-serif;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(ellipse at 20% -10%, rgba(0,229,255,0.10), transparent 55%),
+    radial-gradient(ellipse at 100% 0%, rgba(255,47,146,0.08), transparent 50%),
+    var(--bg);
+  color:var(--text); font-family:var(--body); min-height:100vh; overflow-x:hidden; position:relative;
+}
+body::before{
+  content:""; position:fixed; inset:0;
+  background-image:linear-gradient(rgba(0,229,255,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,229,255,0.05) 1px, transparent 1px);
+  background-size:38px 38px;
+  mask-image:radial-gradient(ellipse at 50% 0%, black 0%, transparent 75%);
+  pointer-events:none; z-index:0;
+}
+.wrap{position:relative; z-index:2; max-width:920px; margin:0 auto; padding:18px 14px 60px;}
+.hero{padding:22px 4px 18px; text-align:center;}
+.hero .eyebrow{font-family:var(--mono); font-size:11px; letter-spacing:0.35em; color:var(--cyan-dim); text-transform:uppercase; margin-bottom:8px;}
+.hero h1{
+  font-family:var(--disp); font-weight:900; font-size:clamp(22px,6vw,34px); margin:0; letter-spacing:0.04em;
+  background:linear-gradient(90deg,#fff, var(--cyan) 55%, var(--magenta));
+  -webkit-background-clip:text; background-clip:text; color:transparent;
+  text-shadow:0 0 30px rgba(0,229,255,0.25);
+}
+.hero .sub{font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:6px;}
+
+.search-card{
+  display:flex; gap:8px; padding:10px; border-radius:14px;
+  background:var(--panel); border:1px solid var(--panel-border);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  box-shadow:0 0 0 1px rgba(0,229,255,0.04), 0 8px 30px rgba(0,0,0,0.5); position:relative;
+}
+#symbolInput{
+  flex:1; min-width:0; background:transparent; border:none; outline:none;
+  color:var(--cyan); font-family:var(--mono); font-size:16px; letter-spacing:0.08em; padding:10px 8px;
+}
+#symbolInput::placeholder{color:var(--muted);}
+#analyzeBtn{
+  font-family:var(--disp); font-weight:700; font-size:13px; letter-spacing:0.08em;
+  padding:0 20px; border-radius:10px; border:1px solid var(--cyan);
+  background:linear-gradient(180deg, rgba(0,229,255,0.18), rgba(0,229,255,0.05));
+  color:var(--cyan); cursor:pointer; white-space:nowrap; transition:all .15s ease;
+}
+#analyzeBtn:active{transform:scale(0.96);}
+#analyzeBtn:disabled{opacity:0.4; cursor:default;}
+
+.quick-picks{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; justify-content:center;}
+.chip{
+  font-family:var(--mono); font-size:11.5px; color:var(--muted);
+  border:1px solid rgba(109,130,156,0.35); padding:5px 12px; border-radius:999px;
+  cursor:pointer; transition:all .15s ease; background:rgba(255,255,255,0.02);
+}
+.chip:hover{color:var(--cyan); border-color:var(--cyan); background:rgba(0,229,255,0.08);}
+.chip.active{color:var(--bg); background:var(--cyan); border-color:var(--cyan);}
+
+#status{font-family:var(--mono); font-size:12px; color:var(--cyan-dim); text-align:center; margin-top:16px; min-height:18px;}
+#status.err{color:var(--magenta);}
+
+#results{margin-top:18px; display:flex; flex-direction:column; gap:14px;}
+.card{
+  background:var(--panel); border:1px solid var(--panel-border); border-radius:16px;
+  padding:18px 18px 20px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  box-shadow:0 10px 34px rgba(0,0,0,0.45); position:relative; overflow:hidden;
+  animation:fadeUp .5s ease both;
+}
+.card::before{content:""; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg, transparent, var(--cyan), transparent); opacity:0.6;}
+@keyframes fadeUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+.card-label{font-family:var(--mono); font-size:11px; letter-spacing:0.28em; color:var(--cyan-dim); text-transform:uppercase; display:flex; align-items:center; gap:8px; margin-bottom:14px;}
+.card-label .dot{width:6px; height:6px; border-radius:50%; background:var(--cyan); box-shadow:0 0 8px var(--cyan);}
+
+.tk-top{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;}
+.tk-name{font-family:var(--disp); font-weight:700; font-size:15px; color:#fff;}
+.tk-sym{font-family:var(--mono); font-size:12px; color:var(--muted); margin-top:2px;}
+.tk-price{font-family:var(--mono); font-size:34px; font-weight:700; color:#fff; text-align:right; line-height:1;}
+.tk-chg{font-family:var(--mono); font-size:14px; text-align:right; margin-top:4px;}
+.up{color:var(--green);} .down{color:var(--magenta);} .flat{color:var(--muted);}
+
+.range-bar{margin-top:16px;}
+.range-bar .lbl{display:flex; justify-content:space-between; font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-bottom:5px;}
+.range-track{position:relative; height:6px; border-radius:4px; background:rgba(255,255,255,0.07);}
+.range-fill{position:absolute; top:0; bottom:0; border-radius:4px; width:100%; background:linear-gradient(90deg, var(--magenta), var(--amber), var(--green));}
+.range-marker{position:absolute; top:-3px; width:2px; height:12px; background:#fff; box-shadow:0 0 6px #fff;}
+
+.stat-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:14px;}
+@media(min-width:520px){.stat-grid{grid-template-columns:repeat(3,1fr);}}
+.stat{background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:10px 12px;}
+.stat .k{font-family:var(--mono); font-size:10px; color:var(--muted);}
+.stat .v{font-family:var(--mono); font-size:15px; color:var(--text); margin-top:3px; font-weight:700;}
+
+.spark-wrap{margin-top:14px;}
+svg.spark{width:100%; height:70px; display:block;}
+
+.sr-ladder{display:flex; flex-direction:column; gap:6px; margin-top:6px;}
+.sr-row{display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:12.5px;}
+.sr-tag{width:64px; flex-shrink:0; font-size:10.5px; color:var(--muted); text-align:right;}
+.sr-bar-outer{flex:1; height:8px; border-radius:4px; background:rgba(255,255,255,0.06); position:relative;}
+.sr-bar-inner{position:absolute; top:0; bottom:0; border-radius:4px;}
+.sr-val{width:78px; flex-shrink:0; text-align:right; color:var(--text); font-weight:700;}
+
+.pc-grid{display:grid; grid-template-columns:1fr; gap:12px; margin-top:4px;}
+@media(min-width:560px){.pc-grid{grid-template-columns:1fr 1fr;}}
+.pc-col .pc-head{font-family:var(--mono); font-size:11.5px; letter-spacing:0.1em; margin-bottom:8px;}
+.pc-col.pros .pc-head{color:var(--green);} .pc-col.cons .pc-head{color:var(--magenta);}
+.pc-col ul{margin:0; padding:0; list-style:none;}
+.pc-col li{font-size:13.5px; line-height:1.5; padding:8px 0 8px 20px; position:relative; border-bottom:1px dashed rgba(255,255,255,0.06);}
+.pc-col li:last-child{border-bottom:none;}
+.pc-col.pros li::before{content:"▲"; position:absolute; left:0; top:8px; color:var(--green); font-size:10px;}
+.pc-col.cons li::before{content:"▼"; position:absolute; left:0; top:8px; color:var(--magenta); font-size:10px;}
+
+.highlight-card{border-color:rgba(255,47,146,0.35); background:linear-gradient(160deg, rgba(0,229,255,0.06), rgba(255,47,146,0.06)), var(--panel);}
+.highlight-text{font-weight:700; font-size:16.5px; line-height:1.65; color:#fff; padding:2px 2px 2px 16px; border-left:3px solid var(--cyan);}
+
+.tag-row{display:flex; flex-wrap:wrap; gap:8px; margin-top:6px;}
+.tag{font-family:var(--mono); font-size:12px; padding:6px 14px; border-radius:999px; border:1px solid rgba(0,229,255,0.4); color:var(--cyan); background:rgba(0,229,255,0.06);}
+
+.commentary{font-size:13.5px; line-height:1.7; color:var(--text); margin-top:12px; opacity:0.92;}
+.data-note{font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:10px; line-height:1.6;}
+
+.empty-card{text-align:center; padding:34px 20px;}
+.empty-card .big{font-family:var(--disp); font-size:15px; color:var(--muted); letter-spacing:0.05em;}
+
+.pending-card{border-color:rgba(255,179,71,0.4);}
+.pending-card .p-title{font-family:var(--disp); font-size:14px; color:var(--amber); letter-spacing:0.03em; margin-bottom:8px;}
+.pending-card .p-desc{font-size:13px; line-height:1.7; color:var(--text); opacity:0.85; margin-bottom:14px;}
+.pending-card .p-btn{
+  display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:12px;
+  padding:9px 18px; border-radius:9px; border:1px solid var(--amber); color:var(--amber);
+  background:rgba(255,179,71,0.08); text-decoration:none; cursor:pointer;
+}
+.pending-card .p-btn:hover{background:rgba(255,179,71,0.18);}
+.live-tag{
+  font-family:var(--mono); font-size:10px; letter-spacing:0.1em; color:var(--green);
+  border:1px solid rgba(93,255,176,0.4); padding:2px 8px; border-radius:999px; margin-left:8px;
+}
+.cached-tag{
+  font-family:var(--mono); font-size:10px; letter-spacing:0.1em; color:var(--cyan);
+  border:1px solid rgba(0,229,255,0.4); padding:2px 8px; border-radius:999px; margin-left:8px;
+}
+.skel{position:relative; overflow:hidden; background:rgba(255,255,255,0.05); border-radius:8px;}
+.skel::after{
+  content:""; position:absolute; inset:0; transform:translateX(-100%);
+  background:linear-gradient(90deg, transparent, rgba(0,229,255,0.18), transparent);
+  animation:shimmer 1.3s infinite;
+}
+@keyframes shimmer{100%{transform:translateX(100%);}}
+.skel-line{height:12px; margin-bottom:8px; width:100%;}
+.skel-line.w60{width:60%;} .skel-line.w40{width:40%;}
+.scanning{display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:11.5px; color:var(--cyan-dim);}
+.scan-bar{flex:1; height:2px; background:rgba(0,229,255,0.12); position:relative; overflow:hidden; border-radius:2px;}
+.scan-bar::after{
+  content:""; position:absolute; top:0; bottom:0; width:40%;
+  background:linear-gradient(90deg, transparent, var(--cyan), transparent);
+  animation:scan 1.2s linear infinite;
+}
+@keyframes scan{0%{left:-40%;} 100%{left:100%;}}
+
+.footer-note{text-align:center; font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:26px; line-height:1.8;}
+.footer-note a{color:var(--cyan-dim);}
+
+@media(max-width:420px){ .tk-price{font-size:28px;} #analyzeBtn{padding:0 14px; font-size:12px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="eyebrow">// TW MARKET INTELLIGENCE TERMINAL · HYBRID EDITION</div>
+    <h1>個股分析終端</h1>
+    <div class="sub">已收錄股票秒出 AI 分析 · 任意代碼即時查（含即時 AI 分析）</div>
+  </div>
+
+  <div class="search-card">
+    <input id="symbolInput" type="text" autocomplete="off" autocapitalize="characters"
+      placeholder="輸入任意代碼，如 2330 / NVDA / 006208" />
+    <button id="analyzeBtn">查詢 →</button>
+  </div>
+
+  <div class="quick-picks" id="quickPicks"></div>
+  <div id="status"></div>
+  <div id="results"></div>
+
+  <div class="footer-note">
+    已收錄股票的資料由 GitHub Actions 排程預先產生；清單外新代碼由 Cloudflare Worker 即時代理查詢與 AI 分析（需先部署 worker/，見 README）<br>
+    未部署 Worker 時，量化數據仍可即時查，AI 分析則需手動觸發 Actions<br>
+    僅供參考，非投資建議
+  </div>
+</div>
+
+<script>
+// ⚠️ 部署前請改成你自己的 repo，用於「一鍵開啟 Actions 手動觸發」按鈕（沒設定 Worker 時的備用路徑會用到）
+const REPO_URL = 'https://github.com/YOUR_USERNAME/YOUR_REPO';
+// ⚠️ 部署 worker/ 資料夾（見 worker/README.md）後，把網址填在這裡。
+// 留空的話會退回「直接打 Yahoo + allorigins 備援」，量化數據仍可即時查，但清單外新代碼的 AI 分析要靠手動觸發 Actions。
+const WORKER_URL = 'https://hello-world.maxwei6699.workers.dev/'; // 例如 'https://stock-terminal-proxy.yourname.workers.dev'
+
+const results = document.getElementById('results');
+const statusEl = document.getElementById('status');
+const input = document.getElementById('symbolInput');
+const btn = document.getElementById('analyzeBtn');
+const quickPicks = document.getElementById('quickPicks');
+
+let manifest = [];
+
+function setStatus(msg, isErr){ statusEl.textContent = msg||''; statusEl.className = isErr?'err':''; }
+
+function fmtNum(n,d=2){ if(n===null||n===undefined||isNaN(n)) return '--'; return Number(n).toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function fmtInt(n){ if(n===null||n===undefined||isNaN(n)) return '--'; return Number(n).toLocaleString('zh-TW'); }
+function fmtCap(n){
+  if(n===null||n===undefined||isNaN(n)) return '--';
+  const units=[[1e12,'兆'],[1e8,'億'],[1e4,'萬']];
+  for(const [v,u] of units){ if(n>=v) return (n/v).toFixed(2)+u; }
+  return fmtInt(n);
+}
+function timeAgo(iso){
+  if(!iso) return '--';
+  const d = new Date(iso);
+  return d.toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+
+function sparklineSVG(closes){
+  const w=600,h=70,pad=4, n=closes.length;
+  const min=Math.min(...closes), max=Math.max(...closes), range=(max-min)||1;
+  const pts = closes.map((c,i)=>{
+    const x = pad+(i/(n-1))*(w-pad*2);
+    const y = h-pad-((c-min)/range)*(h-pad*2);
+    return [x,y];
+  });
+  const path = pts.map((p,i)=>(i===0?'M':'L')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+  const areaPath = path+` L${pts[pts.length-1][0].toFixed(1)},${h} L${pts[0][0].toFixed(1)},${h} Z`;
+  const up = closes[closes.length-1] >= closes[0];
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${up?'#5dffb0':'#ff2f92'}" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="${up?'#5dffb0':'#ff2f92'}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <path d="${areaPath}" fill="url(#sg)" stroke="none"/>
+    <path d="${path}" fill="none" stroke="${up?'var(--green)':'var(--magenta)'}" stroke-width="2"/>
+  </svg>`;
+}
+function rangeBarHTML(label, low, high, current){
+  const pct = high>low ? Math.min(100,Math.max(0,((current-low)/(high-low))*100)) : 50;
+  return `<div class="range-bar">
+    <div class="lbl"><span>${fmtNum(low)}</span><span>${label}</span><span>${fmtNum(high)}</span></div>
+    <div class="range-track"><div class="range-fill"></div><div class="range-marker" style="left:calc(${pct}% - 1px)"></div></div>
+  </div>`;
+}
+function srRow(tag,val,low,high,color){
+  const pct = high>low ? Math.min(100,Math.max(0,((val-low)/(high-low))*100)) : 50;
+  return `<div class="sr-row">
+    <div class="sr-tag">${tag}</div>
+    <div class="sr-bar-outer"><div class="sr-bar-inner" style="left:0;width:${pct}%;background:${color};opacity:0.85;box-shadow:0 0 8px ${color};"></div></div>
+    <div class="sr-val">${fmtNum(val)}</div>
+  </div>`;
+}
+function cardShell(label, inner, extraClass=''){
+  const div = document.createElement('div');
+  div.className='card '+extraClass;
+  div.innerHTML = `<div class="card-label"><span class="dot"></span>${label}</div>${inner}`;
+  return div;
+}
+
+// ---------- 即時查詢：任意代碼取資料。有設定 WORKER_URL 就走自己的 Cloudflare Worker（穩定、無第三方依賴），沒設定就退回「直接打 Yahoo + allorigins 備援」----------
+async function fetchJSON(url){
+  try{
+    const r = await fetch(url, {headers:{'Accept':'application/json'}});
+    if(!r.ok) throw new Error('status '+r.status);
+    return await r.json();
+  }catch(e){
+    const proxied = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
+    const r2 = await fetch(proxied);
+    if(!r2.ok) throw new Error('proxy failed');
+    return await r2.json();
+  }
+}
+async function fetchChartLive(symbol){
+  if(WORKER_URL){
+    const r = await fetch(`${WORKER_URL}/yahoo/chart?symbol=${encodeURIComponent(symbol)}&range=1y&interval=1d`);
+    if(!r.ok) return null;
+    const json = await r.json();
+    const result = json && json.chart && json.chart.result && json.chart.result[0];
+    if(!result || !result.meta || result.meta.regularMarketPrice==null) return null;
+    return result;
+  }
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d&includePrePost=false`;
+  const json = await fetchJSON(url);
+  const result = json && json.chart && json.chart.result && json.chart.result[0];
+  if(!result || !result.meta || result.meta.regularMarketPrice==null) return null;
+  return result;
+}
+async function fetchQuoteSummaryLive(symbol){
+  try{
+    if(WORKER_URL){
+      const r = await fetch(`${WORKER_URL}/yahoo/quotesummary?symbol=${encodeURIComponent(symbol)}`);
+      if(!r.ok) return null;
+      const json = await r.json();
+      const res = json && json.quoteSummary && json.quoteSummary.result && json.quoteSummary.result[0];
+      return res || null;
+    }
+    const url = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(symbol)}?modules=defaultKeyStatistics,financialData,summaryProfile,price,summaryDetail`;
+    const json = await fetchJSON(url);
+    const r = json && json.quoteSummary && json.quoteSummary.result && json.quoteSummary.result[0];
+    return r || null;
+  }catch(e){ return null; }
+}
+async function fetchAiAnalysisLive(bundle){
+  if(!WORKER_URL) return null;
+  try{
+    const r = await fetch(`${WORKER_URL}/ai/analyze`, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(bundle),
+    });
+    if(!r.ok) return null;
+    const j = await r.json();
+    if(j.error) return null;
+    return j;
+  }catch(e){ return null; }
+}
+function buildCandidatesLive(raw){
+  const s = raw.trim().toUpperCase();
+  if(!s) return [];
+  if(/^\d{3,6}[A-Z]?$/.test(s)) return [s+'.TW', s+'.TWO'];
+  return [s];
+}
+function sma(arr, period){ if(arr.length<period) return null; return arr.slice(-period).reduce((a,b)=>a+b,0)/period; }
+function ema(arr, period){
+  if(arr.length<period) return [];
+  const k = 2/(period+1);
+  let out = [arr.slice(0,period).reduce((a,b)=>a+b,0)/period];
+  for(let i=period;i<arr.length;i++) out.push(arr[i]*k + out[out.length-1]*(1-k));
+  return out;
+}
+function rsiLive(closes, period=14){
+  if(closes.length<period+1) return null;
+  const c = closes.slice(-(period+1));
+  let gains=0, losses=0;
+  for(let i=1;i<c.length;i++){ const d=c[i]-c[i-1]; if(d>=0) gains+=d; else losses-=d; }
+  const avgGain=gains/period, avgLoss=losses/period;
+  if(avgLoss===0) return 100;
+  return 100 - (100/(1+avgGain/avgLoss));
+}
+function macdLive(closes){
+  if(closes.length<35) return null;
+  const emaFast = ema(closes,12), emaSlow = ema(closes,26);
+  const offset = emaFast.length - emaSlow.length;
+  const macdLine = emaSlow.map((v,i)=> emaFast[i+offset]-v);
+  const signalArr = ema(macdLine,9);
+  const hist = signalArr.map((v,i)=> macdLine[macdLine.length-signalArr.length+i]-v);
+  return {hist: hist[hist.length-1], prevHist: hist.length>1?hist[hist.length-2]:null};
+}
+function macdTrendLabel(m){
+  if(!m || m.hist==null || m.prevHist==null) return '--';
+  if(m.prevHist<0 && m.hist>=0) return '柱狀翻紅，黃金交叉';
+  if(m.prevHist>0 && m.hist<=0) return '柱狀翻綠，死亡交叉';
+  return m.hist>0 ? '多方動能持續' : '空方動能持續';
+}
+function pivotLevelsLive(h,l,c){
+  const pivot=(h+l+c)/3;
+  return {pivot, r1:2*pivot-l, s1:2*pivot-h, r2:pivot+(h-l), s2:pivot-(h-l)};
+}
+const gRaw = (obj,key)=> obj && obj[key] && obj[key].raw!=null ? obj[key].raw : null;
+
+async function liveLookup(rawInput){
+  const candidates = buildCandidatesLive(rawInput);
+  let chart=null, symbolUsed=null;
+  for(const c of candidates){
+    try{ const r = await fetchChartLive(c); if(r){ chart=r; symbolUsed=c; break; } }catch(e){}
+  }
+  if(!chart) return null;
+
+  const qs = await fetchQuoteSummaryLive(symbolUsed);
+  const meta = chart.meta;
+  const quote = chart.indicators.quote[0];
+  const closesRaw=quote.close||[], highsRaw=quote.high||[], lowsRaw=quote.low||[], volsRaw=quote.volume||[];
+  const closes=[],highs=[],lows=[],vols=[];
+  for(let i=0;i<closesRaw.length;i++){
+    if(closesRaw[i]!=null && highsRaw[i]!=null && lowsRaw[i]!=null){
+      closes.push(closesRaw[i]); highs.push(highsRaw[i]); lows.push(lowsRaw[i]); vols.push(volsRaw[i]||0);
+    }
+  }
+  if(closes.length<10) return null;
+
+  const lastClose = meta.regularMarketPrice ?? closes[closes.length-1];
+  const prevClose = meta.previousClose ?? meta.chartPreviousClose ?? closes[closes.length-2];
+  const change = lastClose-prevClose;
+  const changePct = prevClose ? (change/prevClose*100) : 0;
+
+  const priceMod = qs && qs.price ? qs.price : {};
+  const summaryDetail = qs && qs.summaryDetail ? qs.summaryDetail : {};
+  const keyStats = qs && qs.defaultKeyStatistics ? qs.defaultKeyStatistics : {};
+  const finData = qs && qs.financialData ? qs.financialData : {};
+
+  const ma5=sma(closes,5), ma20=sma(closes,20), ma60=sma(closes,60);
+  const rsi14 = rsiLive(closes,14);
+  const macdRes = macdLive(closes);
+  const avgVol5 = closes.length>=5? vols.slice(-5).reduce((a,b)=>a+b,0)/5 : null;
+  const avgVol20 = closes.length>=20? vols.slice(-20).reduce((a,b)=>a+b,0)/20 : null;
+  let volumeTrend = '--';
+  if(avgVol5 && avgVol20) volumeTrend = avgVol5>avgVol20 ? '近5日均量放大，短線動能增溫' : '近5日均量縮減，短線動能轉弱';
+
+  const support20=Math.min(...lows.slice(-20)), resistance20=Math.max(...highs.slice(-20));
+  const support60=Math.min(...lows.slice(-60)), resistance60=Math.max(...highs.slice(-60));
+  const piv = pivotLevelsLive(highs[highs.length-1], lows[lows.length-1], closes[closes.length-1]);
+
+  return {
+    symbol: symbolUsed,
+    name: priceMod.longName || priceMod.shortName || meta.longName || symbolUsed,
+    exchange: meta.fullExchangeName || meta.exchangeName || '',
+    currency: meta.currency || '',
+    updatedAt: new Date().toISOString(),
+    source: 'live',
+    quote: {
+      price: lastClose, prevClose, change, changePct: Number(changePct.toFixed(2)),
+      dayHigh: meta.regularMarketDayHigh ?? highs[highs.length-1],
+      dayLow: meta.regularMarketDayLow ?? lows[lows.length-1],
+      volume: meta.regularMarketVolume ?? vols[vols.length-1],
+      week52High: meta.fiftyTwoWeekHigh ?? Math.max(...highs),
+      week52Low: meta.fiftyTwoWeekLow ?? Math.min(...lows),
+    },
+    fundamental: {
+      available: !!qs,
+      marketCap: gRaw(priceMod,'marketCap') ?? gRaw(summaryDetail,'marketCap'),
+      peTTM: gRaw(summaryDetail,'trailingPE'),
+      peFwd: gRaw(summaryDetail,'forwardPE') ?? gRaw(keyStats,'forwardPE'),
+      eps: gRaw(keyStats,'trailingEps'),
+      pb: gRaw(keyStats,'priceToBook'),
+      divYieldPct: gRaw(summaryDetail,'dividendYield') ? Number((gRaw(summaryDetail,'dividendYield')*100).toFixed(2)) : null,
+      roePct: gRaw(finData,'returnOnEquity') ? Number((gRaw(finData,'returnOnEquity')*100).toFixed(2)) : null,
+      targetMeanPrice: gRaw(finData,'targetMeanPrice'),
+    },
+    technical: {
+      ma5, ma20, ma60, rsi14: rsi14!=null?Number(rsi14.toFixed(1)):null,
+      macdTrend: macdTrendLabel(macdRes),
+      sparkline: closes.slice(-90),
+    },
+    levels: { support20, resistance20, support60, resistance60, pivot: piv },
+    flow: { avgVol5, avgVol20, trend: volumeTrend },
+    qualitative: null,
+  };
+}
+
+async function loadManifest(){
+  try{
+    const r = await fetch('data/manifest.json', {cache:'no-store'});
+    const j = await r.json();
+    manifest = j.items || [];
+  }catch(e){
+    manifest = [];
+  }
+  renderQuickPicks();
+}
+
+function renderQuickPicks(){
+  quickPicks.innerHTML = '';
+  manifest.forEach(item=>{
+    const c = document.createElement('div');
+    c.className = 'chip';
+    c.textContent = item.symbol;
+    c.onclick = ()=>{ input.value = item.symbol; loadSymbol(item.symbol); };
+    quickPicks.appendChild(c);
+  });
+}
+
+btn.addEventListener('click', ()=> loadSymbol(input.value));
+input.addEventListener('keydown', e=>{ if(e.key==='Enter') loadSymbol(input.value); });
+
+function findManifestMatch(raw){
+  const s = raw.trim().toUpperCase();
+  if(!s) return null;
+  let m = manifest.find(x=>x.symbol===s);
+  if(m) return m;
+  m = manifest.find(x=>x.symbol===s+'.TW' || x.symbol===s+'.TWO');
+  if(m) return m;
+  return manifest.find(x=> x.symbol.includes(s) || (x.name||'').toUpperCase().includes(s));
+}
+
+async function loadSymbol(raw){
+  if(!raw || !raw.trim()){ setStatus('請輸入或選擇一檔股票代碼', true); return; }
+  btn.disabled = true;
+  results.innerHTML = '';
+
+  const match = findManifestMatch(raw);
+  if(match){
+    setStatus('讀取已收錄資料中...');
+    try{
+      const r = await fetch(match.file, {cache:'no-store'});
+      const rec = await r.json();
+      renderRecord(rec);
+      setStatus(`已收錄股票 · 資料更新時間：${timeAgo(rec.updatedAt)}（台北時間）`);
+    }catch(e){
+      setStatus('讀取資料檔失敗', true);
+    }
+    btn.disabled = false;
+    return;
+  }
+
+  // 不在清單中 → 即時向 Yahoo Finance（或 Worker）查詢
+  setStatus('清單外代碼，正在即時查詢...');
+  try{
+    const rec = await liveLookup(raw);
+    if(!rec){
+      setStatus('查無此股票代碼，請確認代碼是否正確（例：2330、NVDA、TSM）', true);
+      btn.disabled = false;
+      return;
+    }
+    const slots = renderRecord(rec);
+    setStatus(`即時查詢結果 · ${new Date().toLocaleTimeString('zh-TW')}`);
+
+    if(slots){
+      setStatus('量化數據已顯示，AI 正在即時生成產業判讀與質化分析...');
+      const bundle = {
+        symbol: rec.symbol, name: rec.name, exchange: rec.exchange, currency: rec.currency,
+        price: rec.quote.price, changePct: rec.quote.changePct,
+        marketCap: rec.fundamental.marketCap, peTTM: rec.fundamental.peTTM, peFwd: rec.fundamental.peFwd,
+        eps: rec.fundamental.eps, pb: rec.fundamental.pb,
+        divYieldPct: rec.fundamental.divYieldPct, roePct: rec.fundamental.roePct,
+        ma5: rec.technical.ma5, ma20: rec.technical.ma20, ma60: rec.technical.ma60,
+        rsi14: rec.technical.rsi14, macdTrend: rec.technical.macdTrend,
+        support20: rec.levels.support20, resistance20: rec.levels.resistance20,
+        support60: rec.levels.support60, resistance60: rec.levels.resistance60,
+        volumeTrend: rec.flow.trend, fundamentalDataAvailable: rec.fundamental.available,
+      };
+      const ql = await fetchAiAnalysisLive(bundle);
+      if(ql){
+        fillAiSlots(slots, ql);
+        setStatus(`即時查詢與 AI 分析完成 · ${new Date().toLocaleTimeString('zh-TW')}`);
+      } else {
+        markAiSlotsFailed(slots);
+        setStatus('量化數據已完成，AI 即時分析連線失敗', true);
+      }
+    }
+  }catch(e){
+    setStatus('即時查詢失敗，可能是網路或 Yahoo Finance 端限制', true);
+  }
+  btn.disabled = false;
+}
+
+function renderRecord(rec){
+  results.innerHTML = '';
+  const isLive = rec.source === 'live';
+  const q = rec.quote, f = rec.fundamental, t = rec.technical, lv = rec.levels, flow = rec.flow, ql = rec.qualitative;
+
+  const changeClass = q.change>0.0001?'up':(q.change<-0.0001?'down':'flat');
+  const arrow = q.change>0.0001?'▲':(q.change<-0.0001?'▼':'—');
+  results.appendChild(cardShell('即時報價 // QUOTE', `
+    <div class="tk-top">
+      <div><div class="tk-name">${rec.name}${isLive?'<span class="live-tag">即時查詢</span>':'<span class="cached-tag">已收錄</span>'}</div><div class="tk-sym">${rec.symbol} · ${rec.exchange}</div></div>
+      <div>
+        <div class="tk-price">${fmtNum(q.price)} <span style="font-size:14px;color:var(--muted);">${rec.currency}</span></div>
+        <div class="tk-chg ${changeClass}">${arrow} ${fmtNum(Math.abs(q.change))} (${fmtNum(Math.abs(q.changePct))}%)</div>
+      </div>
+    </div>
+    ${rangeBarHTML('今日區間', q.dayLow, q.dayHigh, q.price)}
+    ${rangeBarHTML('52週區間', q.week52Low, q.week52High, q.price)}
+    <div class="stat-grid">
+      <div class="stat"><div class="k">成交量</div><div class="v">${fmtInt(q.volume)}</div></div>
+      <div class="stat"><div class="k">總市值</div><div class="v">${fmtCap(f.marketCap)}</div></div>
+      <div class="stat"><div class="k">昨收</div><div class="v">${fmtNum(q.prevClose)}</div></div>
+    </div>
+  `));
+
+  results.appendChild(cardShell('基本面 // FUNDAMENTAL', `
+    <div class="stat-grid">
+      <div class="stat"><div class="k">本益比 (TTM)</div><div class="v">${f.peTTM?fmtNum(f.peTTM,1):'--'}</div></div>
+      <div class="stat"><div class="k">預估本益比</div><div class="v">${f.peFwd?fmtNum(f.peFwd,1):'--'}</div></div>
+      <div class="stat"><div class="k">EPS</div><div class="v">${f.eps?fmtNum(f.eps,2):'--'}</div></div>
+      <div class="stat"><div class="k">股價淨值比</div><div class="v">${f.pb?fmtNum(f.pb,2):'--'}</div></div>
+      <div class="stat"><div class="k">殖利率</div><div class="v">${f.divYieldPct?fmtNum(f.divYieldPct,2)+'%':'--'}</div></div>
+      <div class="stat"><div class="k">ROE</div><div class="v">${f.roePct?fmtNum(f.roePct,2)+'%':'--'}</div></div>
+    </div>
+    ${f.targetMeanPrice?`<div class="commentary">分析師目標均價：<strong style="color:var(--cyan)">${fmtNum(f.targetMeanPrice)}</strong> ${rec.currency}</div>`:''}
+    ${!f.available?'<div class="data-note">⚠ 本次排程未能取得完整基本面數據（Yahoo Finance 端限制），僅顯示報價資訊</div>':''}
+  `));
+
+  let rsiState = '--';
+  if(t.rsi14!=null){
+    rsiState = t.rsi14>=70?'<span class="down">超買區</span>':(t.rsi14<=30?'<span class="up">超賣區</span>':'中性區間');
+  }
+  const trendVs = t.ma20 ? (q.price>=t.ma20?'<span class="up">價格在均線上</span>':'<span class="down">價格在均線下</span>') : '--';
+  results.appendChild(cardShell('技術面 // TECHNICAL', `
+    <div class="spark-wrap">${sparklineSVG(t.sparkline)}</div>
+    <div class="stat-grid">
+      <div class="stat"><div class="k">MA5</div><div class="v">${t.ma5?fmtNum(t.ma5):'--'}</div></div>
+      <div class="stat"><div class="k">MA20</div><div class="v">${t.ma20?fmtNum(t.ma20):'--'}</div></div>
+      <div class="stat"><div class="k">MA60</div><div class="v">${t.ma60?fmtNum(t.ma60):'--'}</div></div>
+      <div class="stat"><div class="k">RSI(14)</div><div class="v">${t.rsi14?fmtNum(t.rsi14,1):'--'}</div></div>
+    </div>
+    <div class="commentary">
+      MA20 趨勢判讀：${trendVs}<br>
+      RSI 狀態：${rsiState}（${t.rsi14?fmtNum(t.rsi14,1):'--'}）<br>
+      MACD 訊號：${t.macdTrend||'--'}
+    </div>
+  `));
+
+  const srMax = Math.max(lv.resistance60, lv.pivot.r2)*1.005;
+  const srMin = Math.min(lv.support60, lv.pivot.s2)*0.995;
+  results.appendChild(cardShell('支撐與壓力 // LEVELS', `
+    <div class="sr-ladder">
+      ${srRow('壓力(60日)', lv.resistance60, srMin, srMax, 'var(--magenta)')}
+      ${srRow('壓力(R1)', lv.pivot.r1, srMin, srMax, 'var(--magenta)')}
+      ${srRow('壓力(20日)', lv.resistance20, srMin, srMax, 'var(--amber)')}
+      ${srRow('現價', q.price, srMin, srMax, 'var(--cyan)')}
+      ${srRow('支撐(20日)', lv.support20, srMin, srMax, 'var(--amber)')}
+      ${srRow('支撐(S1)', lv.pivot.s1, srMin, srMax, 'var(--green)')}
+      ${srRow('支撐(60日)', lv.support60, srMin, srMax, 'var(--green)')}
+    </div>
+    <div class="data-note">支撐壓力基於近20/60個交易日高低點與樞紐點(Pivot Point)公式估算，僅供參考</div>
+  `));
+
+  results.appendChild(cardShell('籌碼面 // FLOW (量能替代指標)', `
+    <div class="stat-grid">
+      <div class="stat"><div class="k">近5日均量</div><div class="v">${flow.avgVol5?fmtInt(Math.round(flow.avgVol5)):'--'}</div></div>
+      <div class="stat"><div class="k">近20日均量</div><div class="v">${flow.avgVol20?fmtInt(Math.round(flow.avgVol20)):'--'}</div></div>
+    </div>
+    <div class="commentary">量能變化：${flow.trend||'--'}</div>
+    <div class="data-note">⚠ Yahoo Finance API 未提供台股三大法人買賣超與融資融券等籌碼面數據，此處以成交量變化作為短線動能的替代參考指標</div>
+  `));
+
+  if(ql){
+    results.appendChild(cardShell('產業別 // SECTOR', `
+      <div class="tag-row">
+        ${ql.sector?`<div class="tag">${ql.sector}</div>`:''}
+        ${ql.industry?`<div class="tag">${ql.industry}</div>`:''}
+      </div>
+    `));
+
+    const prosLi = (ql.pros||[]).map(p=>`<li>${p}</li>`).join('') || '<li>暫無資料</li>';
+    const consLi = (ql.cons||[]).map(c=>`<li>${c}</li>`).join('') || '<li>暫無資料</li>';
+    results.appendChild(cardShell('優缺點 // PROS & CONS', `
+      <div class="pc-grid">
+        <div class="pc-col pros"><div class="pc-head">優勢 STRENGTHS</div><ul>${prosLi}</ul></div>
+        <div class="pc-col cons"><div class="pc-head">風險 RISKS</div><ul>${consLi}</ul></div>
+      </div>
+    `));
+
+    results.appendChild(cardShell('亮點簡評 // SUMMARY', `
+      <div class="highlight-text">${ql.highlight || '暫無資料'}</div>
+    `, 'highlight-card'));
+    return null;
+  }
+
+  if(WORKER_URL){
+    // 有設定 Worker → 即時呼叫 AI 生成，先顯示骨架載入動畫，回傳插槽讓 loadSymbol 填值
+    const skelInner = `
+      <div class="scanning"><span>AI 即時推論中</span><div class="scan-bar"></div></div>
+      <div style="margin-top:14px;">
+        <div class="skel skel-line"></div>
+        <div class="skel skel-line w60"></div>
+        <div class="skel skel-line w40"></div>
+      </div>`;
+    const industryCard = cardShell('產業別 // SECTOR', skelInner);
+    const prosConsCard = cardShell('優缺點 // PROS & CONS', skelInner);
+    const highlightCard = cardShell('亮點簡評 // SUMMARY', skelInner, 'highlight-card');
+    results.appendChild(industryCard);
+    results.appendChild(prosConsCard);
+    results.appendChild(highlightCard);
+    return { industryCard, prosConsCard, highlightCard };
+  }
+
+  // 沒設定 Worker → 沿用「手動觸發 Actions」的備用路徑
+  const actionsUrl = `${REPO_URL}/actions/workflows/update-data.yml`;
+  const card = cardShell('AI 質化分析 // PENDING', `
+    <div class="p-title">尚未收錄，AI 分析待生成</div>
+    <div class="p-desc">
+      量化數據（報價/技術面/支撐壓力）已即時顯示。<br>
+      產業判讀、優缺點與亮點簡評需透過 GitHub Actions 排程產生——
+      點下方按鈕開啟 Actions 頁面，手動執行 workflow 並在 <code>extra_symbol</code> 欄位輸入
+      <strong style="color:var(--cyan)">${rec.symbol}</strong>，約 1-2 分鐘後這檔就會被永久收錄，
+      之後每次查詢都能秒出完整分析。<br><br>
+      提示：部署 <code>worker/</code> 資料夾（見 worker/README.md）並設定 <code>WORKER_URL</code>，
+      即可讓清單外新代碼的 AI 分析也變成即時生成，不必等 Actions。
+    </div>
+    <a class="p-btn" href="${actionsUrl}" target="_blank" rel="noopener">開啟 Actions 頁面 →</a>
+  `, 'pending-card');
+  results.appendChild(card);
+  return null;
+}
+
+function fillAiSlots(slots, ql){
+  if(!slots) return;
+  const { industryCard, prosConsCard, highlightCard } = slots;
+  industryCard.innerHTML = `<div class="card-label"><span class="dot"></span>產業別 // SECTOR</div>
+    <div class="tag-row">
+      ${ql.sector?`<div class="tag">${ql.sector}</div>`:''}
+      ${ql.industry?`<div class="tag">${ql.industry}</div>`:''}
+    </div>`;
+  const prosLi = (ql.pros||[]).map(p=>`<li>${p}</li>`).join('') || '<li>暫無資料</li>';
+  const consLi = (ql.cons||[]).map(c=>`<li>${c}</li>`).join('') || '<li>暫無資料</li>';
+  prosConsCard.innerHTML = `<div class="card-label"><span class="dot"></span>優缺點 // PROS & CONS</div>
+    <div class="pc-grid">
+      <div class="pc-col pros"><div class="pc-head">優勢 STRENGTHS</div><ul>${prosLi}</ul></div>
+      <div class="pc-col cons"><div class="pc-head">風險 RISKS</div><ul>${consLi}</ul></div>
+    </div>`;
+  highlightCard.innerHTML = `<div class="card-label"><span class="dot"></span>亮點簡評 // SUMMARY</div>
+    <div class="highlight-text">${ql.highlight || '暫無資料'}</div>`;
+}
+
+function markAiSlotsFailed(slots){
+  if(!slots) return;
+  const msg = `<div class="data-note">AI 即時分析連線失敗，稍後可重新查詢一次</div>`;
+  slots.industryCard.innerHTML = `<div class="card-label"><span class="dot"></span>產業別 // SECTOR</div>${msg}`;
+  slots.prosConsCard.innerHTML = `<div class="card-label"><span class="dot"></span>優缺點 // PROS & CONS</div>${msg}`;
+  slots.highlightCard.innerHTML = `<div class="card-label"><span class="dot"></span>亮點簡評 // SUMMARY</div>${msg}`;
+}
+
+(async function init(){
+  await loadManifest();
+  if(manifest.length){
+    results.appendChild(cardShell('系統狀態 // STATUS', `
+      <div class="empty-card"><div class="big">已收錄 ${manifest.length} 檔股票，點選上方標籤或輸入代碼查詢</div></div>
+    `));
+  } else {
+    setStatus('尚未產生任何資料，請先於 GitHub Actions 執行 update-data workflow', true);
+  }
+})();
+</script>
+</body>
+</html>

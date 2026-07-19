@@ -1,0 +1,15 @@
+name = "stock-terminal-proxy"
+main = "src/index.js"
+compatibility_date = "2026-07-01"
+
+# 部署前可依需求調整；免費方案（Free tier）每日 100,000 次請求，足夠個人使用
+# workers_dev = true 讓 Cloudflare 自動配發 *.workers.dev 網址
+
+[vars]
+# 建議正式使用時把這裡改成你的 GitHub Pages 網址，避免其他網站盜用你的 Worker 額度
+# 例如 "https://MaxTrader0207.github.io"
+ALLOWED_ORIGIN = "*"
+
+# ANTHROPIC_API_KEY 不要寫在這個檔案裡！
+# 部署後用指令設定，會加密存在 Cloudflare，不會出現在程式碼或 git 紀錄中：
+#   wrangler secret put ANTHROPIC_API_KEY
