@@ -26,8 +26,13 @@
    # 貼上你的 key 後按 Enter
    ```
 
-4. （建議）打開 `wrangler.toml`，把 `ALLOWED_ORIGIN` 從 `"*"` 改成你的 GitHub Pages 網址，
-   例如 `"https://MaxTrader0207.github.io"`，避免其他網站濫用你的額度
+4. 設定存取密碼（必要；沒設定時 `/ai/analyze` 一律拒絕）：
+   ```bash
+   wrangler secret put APP_KEY
+   # 自訂一組至少 20 字元的密碼；網頁第一次用 AI 分析時會問你，之後存在該裝置的瀏覽器
+   ```
+   `wrangler.toml` 的 `ALLOWED_ORIGIN` 已限定為 GitHub Pages 網址，其他網站無法呼叫；
+   換網域時改這個值（可用逗號分隔多個，不接受 `"*"`）
 
 5. 部署：
    ```bash

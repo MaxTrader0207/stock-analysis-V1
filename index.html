@@ -318,14 +318,27 @@ async function fetchQuoteSummaryLive(symbol){
     return r || null;
   }catch(e){ return null; }
 }
+// 存取密碼：只存在這台裝置的瀏覽器，必須與 Worker 的 Secret「APP_KEY」相同
+function getAppKey(){
+  let k = '';
+  try{ k = localStorage.getItem('appKey') || ''; }catch(e){}
+  if(!k){
+    k = (prompt('請輸入存取密碼（與 Worker 的 APP_KEY 相同），用於即時 AI 分析') || '').trim();
+    if(k){ try{ localStorage.setItem('appKey', k); }catch(e){} }
+  }
+  return k;
+}
 async function fetchAiAnalysisLive(bundle){
   if(!WORKER_URL) return null;
+  const appKey = getAppKey();
+  if(!appKey) return null;
   try{
     const r = await fetch(`${WORKER_URL}/ai/analyze`, {
       method: 'POST',
-      headers: {'Content-Type':'application/json'},
+      headers: {'Content-Type':'application/json', 'X-App-Key': appKey},
       body: JSON.stringify(bundle),
     });
+    if(r.status === 401){ try{ localStorage.removeItem('appKey'); }catch(e){} } // 密碼錯誤：清掉，下次重新輸入
     if(!r.ok) return null;
     const j = await r.json();
     if(j.error) return null;

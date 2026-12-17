@@ -6,10 +6,12 @@ compatibility_date = "2026-07-01"
 # workers_dev = true 讓 Cloudflare 自動配發 *.workers.dev 網址
 
 [vars]
-# 建議正式使用時把這裡改成你的 GitHub Pages 網址，避免其他網站盜用你的 Worker 額度
-# 例如 "https://MaxTrader0207.github.io"
-ALLOWED_ORIGIN = "*"
+# 只有這些來源的網頁可以呼叫 Worker（可用逗號分隔多個）。不接受 "*"
+ALLOWED_ORIGIN = "https://maxtrader0207.github.io"
+# /ai/analyze 的用量上限
+DAILY_MAX = "100"
+PER_MIN_MAX = "5"
 
-# ANTHROPIC_API_KEY 不要寫在這個檔案裡！
-# 部署後用指令設定，會加密存在 Cloudflare，不會出現在程式碼或 git 紀錄中：
+# 金鑰不要寫在這個檔案裡！部署後用指令設定，會加密存在 Cloudflare：
 #   wrangler secret put ANTHROPIC_API_KEY
+#   wrangler secret put APP_KEY        # 自訂存取密碼，至少 20 字元；網頁第一次用 AI 分析時會問你
